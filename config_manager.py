@@ -59,11 +59,10 @@ AUDIO_SPARE_NOTE = (
     "其余几条多是「音频站」入口，点 ▶ 会用浏览器打开它们的播放页。"
 )
 
-# 书籍备用站点说明（设置页直接显示）
+# 书籍网址说明（设置页直接显示）
 BOOK_SPARE_NOTE = (
-    "备用站点（点开即用，都是公开免费的）：古登堡计划 gutenberg.org 有 7 万多本公版书；"
-    "standardebooks.org 是精校版公版书；openlibrary.org 与 archive.org/details/texts "
-    "是 Internet Archive 的书目与扫描件；feedbooks.com、manybooks.net 免费公版书较多。"
+    "列表顺序就是采集顺序，可随意增删。点右侧「检索可用书库」会实测一批公开免费书库"
+    "（古登堡、Standard Ebooks、Open Library、开放教材库等二十多个），把连得上的自动加进来。"
 )
 
 # 书籍模块前 3 条是主用，其余都算新增的备用站点
@@ -71,6 +70,35 @@ PRIMARY_BOOK_COUNT = 3
 
 # 音频模块前 4 条是主用，之后新增的是备用（能直接试听的示例音源）
 PRIMARY_AUDIO_COUNT = 4
+
+# 「检索可用书库」的候选池：全是公开免费的电子书站 / 公版书库 / 开放教材库。
+# 点按钮时会逐个实测（HTTP 200 且页面够大才算可用），通过的才写进书籍网址列表。
+BOOK_CANDIDATES = [
+    "https://www.gutenberg.org",
+    "https://standardebooks.org",
+    "https://www.planetebook.com",
+    "https://www.gutenberg.net.au",
+    "https://www.planetebook.com",
+    "https://oll.libertyfund.org",
+    "https://etc.usf.edu/lit2go/",
+    "https://www.fulltextarchive.com",
+    "https://www.authorama.com",
+    "https://www.pagebypagebooks.com",
+    "https://www.free-ebooks.net",
+    "https://www.freebookcentre.net",
+    "https://openstax.org",
+    "https://open.umn.edu/opentextbooks",
+    "https://www.doabooks.org",
+    "https://www.oapen.org",
+    "https://www.shuge.org",
+    "https://www.guoxuedashi.net",
+    "https://www.openculture.com/free_ebooks",
+    "https://www.ebookdirectory.com",
+    "https://www.feedbooks.com",
+    "https://manybooks.net",
+    "https://openlibrary.org",
+    "https://archive.org/details/texts",
+]
 
 
 def _config_dir() -> Path:
