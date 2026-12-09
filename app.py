@@ -143,6 +143,10 @@ class ModuleView(tk.Frame):
         self._resize_job = None
         self._zh_map = {}           # 原标题 -> 中文
         self._offline_mode = False  # 在线翻不动时改走离线逐词
+        self._show_all_crawl = False   # 刚采集回来时先全显示，不拿关键词再筛一遍
+        self._crawl_query = ""         # 采集时输入框里的原文
+        self._crawl_query_used = ""    # 实际拿去检索的词（中文会先译成英文）
+        self._last_matched = -1
         self._build()
         self.after(30, lambda: self._relayout(force=True))
 
@@ -179,7 +183,7 @@ class ModuleView(tk.Frame):
         self.zh_tip.pack(side="left", padx=(int(10 * s), 0))
         self.count_label = label(tools, "", size=9, fg=SUB, bg=BG)
         self.count_label.pack(side="right")
-        self.query.trace_add("write", lambda *_: self._render())
+        self.query.trace_add("write", self._on_query_change)
 
         self.scroll = ScrollFrame(self, bg=BG)
         self.scroll.pack(fill="both", expand=True, padx=pad)
@@ -246,6 +250,7 @@ class ModuleView(tk.Frame):
         self.after(120, self._poll)
 
     def _worker(self, keyword):
+        used = keyword
         try:
             from scraper import Crawler  # 延迟导入，启动更快
             # 中文关键词先翻成英文再检索，命中的资源库多得多
@@ -255,6 +260,7 @@ class ModuleView(tk.Frame):
                     if english and english != keyword:
                         self.queue.put(("progress", f"关键词「{keyword}」→「{english}」（{src}）"))
                         keyword = english
+                        used = english
                 except tr.TranslateError:
                     pass
             cfg = self.config.crawl
@@ -268,7 +274,7 @@ class ModuleView(tk.Frame):
                 self.key, self.config.libraries.get(self.key, []), keyword,
                 progress=lambda msg: self.queue.put(("progress", msg)))
             self.queue.put(("done", (items, errors, cached,
-                                     time.time() - started, crawler.requests)))
+                                     time.time() - started, crawler.requests, used)))
         except Exception as exc:  # noqa: BLE001
             _log_exception("采集失败")
             self.queue.put(("error", str(exc)[:120]))
@@ -294,10 +300,14 @@ class ModuleView(tk.Frame):
             except tk.TclError:
                 pass
 
-    def _finish(self, items, errors, cached, cost, requests):
+    def _finish(self, items, errors, cached, cost, requests, query_used=""):
         self.busy = False
         self.crawl_items = items
         self.mode = "crawl"
+        # 采集结果本身就是按关键词抓回来的，先全显示，不要再拿关键词筛掉一遍
+        self._crawl_query = self.query.get().strip()
+        self._crawl_query_used = query_used or self._crawl_query
+        self._show_all_crawl = True
         if not items:
             self._render()
             detail = errors[0] if errors else "资源库里没有可提取的内容"
@@ -305,6 +315,8 @@ class ModuleView(tk.Frame):
             return
         self._render()
         parts = [f"用时 {cost:.1f} 秒", f"请求 {requests} 次"]
+        if self._crawl_query_used and self._crawl_query_used != self._crawl_query:
+            parts.insert(0, f"关键词「{self._crawl_query}」→「{self._crawl_query_used}」")
         if cached:
             parts.append(f"缓存命中 {cached}")
         if errors:
@@ -471,9 +483,12 @@ class ModuleView(tk.Frame):
             q = ""
         ql = q.lower()
         pool = self._pool()
-        matched = [r for r in pool
-                   if ql in (r["title"] + " " + r.get("subtitle", "") + " "
-                             + r["meta"] + " " + r["tag"]).lower()]
+        if self.mode == "crawl" and self._show_all_crawl:
+            matched = list(pool)
+        else:
+            matched = [r for r in pool
+                       if ql in (r["title"] + " " + r.get("subtitle", "") + " "
+                                 + r["meta"] + " " + r["tag"]).lower()]
 
         self._clean()
         s = self.app.scale
@@ -482,9 +497,12 @@ class ModuleView(tk.Frame):
             self.grid_host.grid_columnconfigure(col, weight=1 if col < cols else 0)
 
         if not matched:
-            label(self.grid_host, "没有匹配的资源，换个关键词，或点「采集资源」抓一遍",
-                  size=10, fg=SUB, bg=BG).grid(row=0, column=0, sticky="w",
-                                               padx=int(6 * s), pady=int(20 * s))
+            if self.mode == "crawl" and self.crawl_items:
+                tip = (f"「{q}」没有匹配到标题；清空搜索框就能看到这 {len(self.crawl_items)} 条采集结果")
+            else:
+                tip = "没有匹配的资源，换个关键词，或点「采集资源」抓一遍"
+            label(self.grid_host, tip, size=10, fg=SUB, bg=BG).grid(
+                row=0, column=0, sticky="w", padx=int(6 * s), pady=int(20 * s))
         else:
             for index, item in enumerate(matched):
                 play_cmd = None
@@ -505,6 +523,21 @@ class ModuleView(tk.Frame):
         self.status_var.set(f"显示 {len(matched)} 个")
         if not self.busy and not self.translating:
             self.status_label.configure(text=f"当前显示 {len(matched)} 个")
+
+        # 结果条数变了就把列表滚回顶部，否则清空/重抓后可能停在空白处
+        if len(matched) != self._last_matched:
+            self._last_matched = len(matched)
+            try:
+                self.scroll.canvas.yview_moveto(0.0)
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _on_query_change(self, *_args):
+        """用户改了搜索框才重新按关键词筛；刚采集回来时的那一轮不筛。"""
+        current = self.query.get().strip()
+        if self.mode == "crawl" and current != self._crawl_query:
+            self._show_all_crawl = False
+        self._render()
 
     # ---------- 打开 / 下载 ----------
 
