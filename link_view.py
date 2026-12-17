@@ -73,7 +73,8 @@ class LinkView(tk.Frame):
         pad = int(24 * s)
 
         topbar(self, "视频 · 链接下载", on_back=self.app.show_home,
-               on_settings=self.app.show_settings, scale=s, accent=self.accent)
+               on_settings=self.app.show_settings, on_downloads=self.app.show_downloads,
+               scale=s, accent=self.accent)
 
         tabs, self.tab_buttons = channel_tabs(
             self, [("libs", "素材库"), ("movies", "电影片库"), ("link", "链接下载")],
@@ -455,7 +456,8 @@ class LinkView(tk.Frame):
         def done(path, error):
             self.queue.put(("dl_done", (gen, path, error, filename, actual)))
 
-        download_to(info["url"], folder, done, referer=info.get("referer", ""), filename=filename)
+        download_to(info["url"], folder, done, referer=info.get("referer", ""), filename=filename,
+                    module="video", title=filename[:-4] if filename.lower().endswith(".mp4") else filename)
 
     def _on_dl_done(self, gen, path, error, filename, actual):
         if gen != self._gen:

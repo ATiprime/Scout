@@ -22,6 +22,7 @@ from feedback import flash, play_done_sound
 from movie_view import MovieView
 from music_view import MusicView
 from link_view import LinkView
+from downloads_view import DownloadsView
 from settings_view import SettingsView
 from ui_kit import (
     BG, BORDER, CARD_HOVER, SUB, TEXT,
@@ -96,7 +97,8 @@ class HomeView(tk.Frame):
         super().__init__(master, bg=BG)
         s = app.scale
 
-        bar, _title = topbar(self, "懒人爬虫助手", on_settings=app.show_settings, scale=s)
+        bar, _title = topbar(self, "懒人爬虫助手", on_settings=app.show_settings,
+                             on_downloads=app.show_downloads, scale=s)
         label(bar, "1.0 测试版", size=8, fg=SUB, bg=BG).pack(side="left", padx=(int(8 * s), 0))
 
         box = tk.Frame(self, bg=BG)
@@ -163,7 +165,8 @@ class ModuleView(tk.Frame):
     def _build(self):
         s = self.app.scale
         topbar(self, self.title, on_back=self.app.show_home,
-                on_settings=self.app.show_settings, scale=s, accent=self.accent)
+                on_settings=self.app.show_settings, on_downloads=self.app.show_downloads,
+                scale=s, accent=self.accent)
 
         pad = int(24 * s)
 
@@ -580,7 +583,8 @@ class ModuleView(tk.Frame):
         def done(path, error):
             self.app.root.after(0, lambda: self._download_done(data, path, error))
 
-        download_to(data["url"], folder, done, referer=data.get("referer", ""))
+        download_to(data["url"], folder, done, referer=data.get("referer", ""),
+                    module=self.key, title=title)
 
     def _download_done(self, data, path, error):
         if error is not None:
@@ -709,12 +713,15 @@ class CrawlerApp:
         self.body = tk.Frame(root, bg=BG)
         self.body.pack(fill="both", expand=True)
         self._view = None
+        self._dl_back = None
         if start_view in ("video", "book", "audio"):
             self.show_module(start_view)
         elif start_view in ("movies", "movie"):
             self.show_movies()
         elif start_view in ("link", "links"):
             self.show_link()
+        elif start_view in ("downloads", "download"):
+            self.show_downloads()
         elif start_view == "settings":
             self.show_settings()
         else:
@@ -777,6 +784,29 @@ class CrawlerApp:
 
     def show_link(self):
         self._swap(LinkView)
+
+    def show_downloads(self):
+        """打开下载管理；记住当前页面，点返回时回到原处。"""
+        cur = self._view
+        back = self.show_home
+        if isinstance(cur, MusicView):
+            back = lambda: self.show_module("audio")
+        elif isinstance(cur, ModuleView):
+            key = cur.key
+            back = lambda k=key: self.show_module(k)
+        elif isinstance(cur, MovieView):
+            back = self.show_movies
+        elif isinstance(cur, LinkView):
+            back = self.show_link
+        elif isinstance(cur, SettingsView):
+            back = self.show_settings
+        self._dl_back = back
+        self._swap(DownloadsView)
+
+    def back_from_downloads(self):
+        fn = self._dl_back or self.show_home
+        self._dl_back = None
+        fn()
 
     def show_settings(self):
         self._swap(SettingsView)

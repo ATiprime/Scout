@@ -215,7 +215,8 @@ class MovieView(tk.Frame):
         pad = int(24 * s)
 
         topbar(self, "视频 · 电影片库", on_back=self.app.show_home,
-               on_settings=self.app.show_settings, scale=s, accent=self.accent)
+               on_settings=self.app.show_settings, on_downloads=self.app.show_downloads,
+               scale=s, accent=self.accent)
 
         tabs, self.tab_buttons = channel_tabs(
             self, [("libs", "素材库"), ("movies", "电影片库"), ("link", "链接下载")], "movies",
@@ -609,7 +610,8 @@ class MovieView(tk.Frame):
         def done(path, error):
             self.queue.put(("dl_done", (data, path, error)))
 
-        download_to(info["url"], folder, done, referer=info.get("referer", ""), filename=filename)
+        download_to(info["url"], folder, done, referer=info.get("referer", ""), filename=filename,
+                    module="video", title=data.get("title") or filename)
 
     def _on_dl_done(self, data, path, error):
         if error is not None:

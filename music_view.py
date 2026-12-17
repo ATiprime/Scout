@@ -267,7 +267,8 @@ class MusicView(tk.Frame):
         pad = int(24 * s)
 
         bar, _title = topbar(self, "音频", on_back=self.app.show_home,
-                             on_settings=self.app.show_settings, scale=s, accent=self.accent)
+                             on_settings=self.app.show_settings, on_downloads=self.app.show_downloads,
+                             scale=s, accent=self.accent)
         label(bar, "MusicFree 风格 · 多音源音乐模块", size=8, fg="#9CA3AF", bg=BG).pack(
             side="left", padx=(int(10 * s), 0))
 
@@ -841,7 +842,9 @@ class MusicView(tk.Frame):
         def done(path, error):
             self.queue.put(("dl_done", (key, track, path, error)))
 
-        download_to(url, folder, done, referer=headers.get("Referer", ""), filename=filename)
+        download_to(url, folder, done, referer=headers.get("Referer", ""), filename=filename,
+                    module="audio",
+                    title=f"{track.artist} - {track.title}" if getattr(track, "artist", "") else track.title)
 
     def _on_dl_done(self, key, track, path, error):
         if error is not None:

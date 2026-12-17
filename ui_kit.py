@@ -498,6 +498,49 @@ class IconButton(tk.Label):
         self.bind("<Leave>", lambda _e: self.configure(fg=TEXT, bg=BG))
 
 
+class CircleDownloadButton(tk.Canvas):
+    """「圆圈里一个向下的箭头」图标按钮：放在右上角设置齿轮旁边，点开下载管理页面。"""
+
+    def __init__(self, master, command, bg=None, size=30):
+        s = scale_of(master)
+        self._s = s
+        self._bg = bg or BG
+        self._size = int(size * s)
+        super().__init__(master, width=self._size, height=self._size, bg=self._bg,
+                         highlightthickness=0, bd=0, cursor="hand2")
+        self.command = command
+        self._hover = False
+        self._draw()
+        self.bind("<Button-1>", lambda _e: self.command())
+        self.bind("<Enter>", lambda _e: self._set_hover(True))
+        self.bind("<Leave>", lambda _e: self._set_hover(False))
+
+    def _set_hover(self, hover):
+        self._hover = hover
+        self.configure(bg=SOFT if hover else self._bg)
+        self._draw()
+
+    def _draw(self):
+        self.delete("all")
+        s = self._s
+        u = self._size
+        cx = cy = u / 2.0
+        fg = "#000000" if self._hover else TEXT
+        stroke = max(1.5, 1.45 * s)
+        # 外圈
+        r = u / 2.0 - max(3.0, 2.8 * s)
+        self.create_oval(cx - r, cy - r, cx + r, cy + r, outline=fg, width=stroke)
+        # 向下的箭头：竖杆 + 两撇箭头
+        top = cy - 6.2 * s
+        tip = cy + 5.6 * s
+        self.create_line(cx, top, cx, tip, fill=fg, width=max(1.6, 1.55 * s),
+                         capstyle="round")
+        wing = 4.2 * s
+        self.create_line(cx - wing, tip - 4.0 * s, cx, tip, cx + wing, tip - 4.0 * s,
+                         fill=fg, width=max(1.6, 1.55 * s),
+                         capstyle="round", joinstyle="round")
+
+
 class LineEntry(tk.Entry):
     """输入框：白底 + 细描边，聚焦时描边变模块主色。"""
 
@@ -613,8 +656,9 @@ def label(master, text, size=9, bold=False, fg=TEXT, bg=BG, **kwargs):
     return tk.Label(master, text=text, bg=bg, fg=fg, font=font, anchor="w", **kwargs)
 
 
-def topbar(view, title, on_back=None, on_settings=None, scale=1.0, accent=None, bg=None):
-    """统一的顶部栏：左侧返回箭头 + 标题，右侧齿轮设置。返回 (bar, title_label)。"""
+def topbar(view, title, on_back=None, on_settings=None, scale=1.0, accent=None, bg=None,
+           on_downloads=None):
+    """统一的顶部栏：左侧返回箭头 + 标题，右侧「圆圈下箭头（下载管理）」+ 齿轮设置。"""
     bg = bg or BG
     bar = tk.Frame(view, bg=bg)
     bar.pack(fill="x", padx=int(22 * scale), pady=(int(16 * scale), int(8 * scale)))
@@ -628,6 +672,9 @@ def topbar(view, title, on_back=None, on_settings=None, scale=1.0, accent=None, 
         gear = IconButton(bar, "\uE713", on_settings)
         gear.configure(bg=bg)
         gear.pack(side="right")
+    if on_downloads is not None:
+        dl_btn = CircleDownloadButton(bar, on_downloads, bg=bg)
+        dl_btn.pack(side="right", padx=(0, int(4 * scale)), pady=(0, int(1 * scale)))
     return bar, title_label
 
 

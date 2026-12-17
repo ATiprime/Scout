@@ -60,13 +60,27 @@ def _safe_name(filename, url):
     return name
 
 
-def download_to(url, dest_dir, done_cb=None, referer="", filename=""):
+class _Cancelled(Exception):
+    """用户在下拉管理页面点了取消。"""
+
+
+def download_to(url, dest_dir, done_cb=None, referer="", filename="",
+                module="video", title="", record_id=None, progress_cb=None):
     """后台下载一个直链；结束时回调 done_cb(保存路径, 异常)。
 
     referer：部分站点（B 站 CDN、网易云等）要求带 Referer 才放行；
-    filename：自定义保存名（不带扩展名时自动按链接补上）。
+    filename：自定义保存名（不带扩展名时自动按链接补上）；
+    module / title：写进下载管理记录里的所属模块与显示标题；
+    record_id：重试时沿用旧记录（不传则新建一条）；
+    progress_cb(done, total)：可选进度回调（字节数）。
+    每次下载都会在 downloads 里留一条记录，可在「下载管理」页面查看 / 取消 / 删除 / 重试。
     """
+    import downloads  # noqa: PLC0415  （延迟导入，避免和 engines 循环依赖）
+
     def _run():
+        rid = record_id
+        dest = None
+        cancelled = False
         try:
             os.makedirs(dest_dir, exist_ok=True)
             dest = unique_path(os.path.join(dest_dir, _safe_name(filename, url)))
@@ -74,11 +88,50 @@ def download_to(url, dest_dir, done_cb=None, referer="", filename=""):
             if referer:
                 headers["Referer"] = referer
             request = urllib.request.Request(url, headers=headers)
+            if rid:
+                downloads.record_restart(rid, filename=os.path.basename(dest))
+            else:
+                rid = downloads.record_start(module, title, url, dest_dir, referer, filename)
             with urllib.request.urlopen(request, timeout=60) as resp, open(dest, "wb") as out:
-                shutil.copyfileobj(resp, out, 128 * 1024)
+                try:
+                    total = int(resp.headers.get("Content-Length") or 0)
+                except (TypeError, ValueError):
+                    total = 0
+                done = 0
+                downloads.progress(rid, 0, total)
+                while True:
+                    if downloads.is_cancelled(rid):
+                        cancelled = True
+                        break
+                    chunk = resp.read(128 * 1024)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+                    done += len(chunk)
+                    downloads.progress(rid, done, total)
+                    if progress_cb:
+                        progress_cb(done, total)
+            if cancelled:
+                raise _Cancelled()
+            downloads.record_done(rid, path=dest, error=None)
             if done_cb:
                 done_cb(dest, None)
+        except _Cancelled:
+            try:
+                if dest and os.path.exists(dest):
+                    os.remove(dest)
+            except OSError:
+                pass
+            downloads.record_done(rid, cancelled=True)
+            if done_cb:
+                done_cb(None, RuntimeError("已取消"))
         except Exception as exc:  # noqa: BLE001
+            try:
+                if dest and os.path.exists(dest):
+                    os.remove(dest)     # 半截文件不留，避免用户点到播不了的残片
+            except OSError:
+                pass
+            downloads.record_done(rid, error=exc)
             if done_cb:
                 done_cb(None, exc)
 
