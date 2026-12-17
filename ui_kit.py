@@ -449,6 +449,18 @@ class RoundButton(tk.Canvas):
         self.configure(width=int(width))
         self._draw()
 
+    def set_primary(self, primary, pad_x=None):
+        """切换主按钮 / 次按钮样式（频道条、音源条、榜单条选中态用）。"""
+        self.primary = bool(primary)
+        self._font = ("Microsoft YaHei UI", 9, "bold" if self.primary else "normal")
+        if pad_x is not None:
+            self._pad = int(pad_x * self.scale)
+        width = tkfont.Font(family=self._font[0], size=self._font[1],
+                            weight=self._font[2] if len(self._font) > 2 else "normal"
+                            ).measure(self.text) + self._pad * 2
+        self.configure(width=int(width))
+        self._draw()
+
     def _draw(self):
         self.delete("all")
         w, h = self.winfo_width(), self.winfo_height()
@@ -596,9 +608,9 @@ class ScrollFrame(tk.Frame):
         self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
 
 
-def label(master, text, size=9, bold=False, fg=TEXT, bg=BG):
+def label(master, text, size=9, bold=False, fg=TEXT, bg=BG, **kwargs):
     font = ("Microsoft YaHei UI", size, "bold") if bold else ("Microsoft YaHei UI", size)
-    return tk.Label(master, text=text, bg=bg, fg=fg, font=font, anchor="w")
+    return tk.Label(master, text=text, bg=bg, fg=fg, font=font, anchor="w", **kwargs)
 
 
 def topbar(view, title, on_back=None, on_settings=None, scale=1.0, accent=None, bg=None):
@@ -617,3 +629,23 @@ def topbar(view, title, on_back=None, on_settings=None, scale=1.0, accent=None, 
         gear.configure(bg=bg)
         gear.pack(side="right")
     return bar, title_label
+
+
+def channel_tabs(master, tabs, active, command, accent=ACCENT_FALLBACK, scale=1.0,
+                 note="", bg=None):
+    """频道切换条：[素材库] [电影片库] … 当前频道用主色实心。
+
+    tabs: [(id, 显示文字)]；command(id) 在点击时调用。返回 (row, {id: RoundButton})。
+    """
+    row = tk.Frame(master, bg=bg or BG)
+    buttons = {}
+    for tid, text in tabs:
+        btn = RoundButton(row, text, lambda t=tid: command(t),
+                          primary=(tid == active), accent=accent,
+                          bg=bg, height=32, pad_x=14)
+        btn.pack(side="left", padx=(0, int(8 * scale)))
+        buttons[tid] = btn
+    if note:
+        label(row, note, size=8, fg="#9CA3AF", bg=bg or BG).pack(
+            side="left", padx=(int(8 * scale), 0))
+    return row, buttons

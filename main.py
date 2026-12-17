@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""懒人爬虫助手 v1.0 —— 程序入口。"""
+"""懒人爬虫助手 —— 程序入口。"""
 import ctypes
 import sys
 import tkinter as tk
@@ -55,9 +55,11 @@ def _apply_theme(root):
 
 def main():
     _enable_dpi_awareness()
-    # 调试用：--module=video / --settings 可直接打开对应页面；--crawl 进入后自动采集
+    # 调试用：--module=video|book|audio|movies / --settings 直接打开对应页面；
+    # --crawl 进入后自动采集；--search=关键词 进入后自动搜一次（自测截图用）
     start = None
     auto_crawl = False
+    auto_search = ""
     for arg in sys.argv[1:]:
         if arg.startswith("--module="):
             start = arg.split("=", 1)[1]
@@ -65,10 +67,28 @@ def main():
             start = "settings"
         elif arg == "--crawl":
             auto_crawl = True
+        elif arg.startswith("--search="):
+            auto_search = arg.split("=", 1)[1]
     root = tk.Tk()
     root.option_add("*Font", ("Microsoft YaHei UI", 9))
     _apply_theme(root)
-    CrawlerApp(root, start, auto_crawl=auto_crawl)
+    app = CrawlerApp(root, start, auto_crawl=auto_crawl)
+    if auto_search:
+        def kick():
+            view = app._view
+            if view is not None and (hasattr(view, "query_var") or hasattr(view, "query")):
+                try:
+                    var = getattr(view, "query_var", None) or getattr(view, "query")
+                    var.set(auto_search)
+                    if hasattr(view, "start_search"):
+                        view.start_search()
+                    elif hasattr(view, "start_parse"):
+                        view.start_parse()
+                    elif hasattr(view, "start_crawl"):
+                        view.start_crawl()
+                except Exception:  # noqa: BLE001
+                    pass
+        root.after(900, kick)
     root.mainloop()
 
 

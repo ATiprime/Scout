@@ -14,15 +14,19 @@ from urllib.parse import urlparse
 import tkinter as tk
 
 import translate as tr
+import music
 import player
 from config_manager import Config, config_path
 from engines import VideoEngine, AudioEngine, BookEngine, download_to
 from feedback import flash, play_done_sound
+from movie_view import MovieView
+from music_view import MusicView
+from link_view import LinkView
 from settings_view import SettingsView
 from ui_kit import (
     BG, BORDER, CARD_HOVER, SUB, TEXT,
     Card, RoundButton, SearchBox, ScrollFrame, StoreCard, Toggle,
-    accent_of, icon_of, label, lighten, scale_of, topbar, wash,
+    accent_of, channel_tabs, icon_of, label, lighten, scale_of, topbar, wash,
 )
 
 # 顺序按手绘稿：视频 → 书籍 → 音频
@@ -33,9 +37,9 @@ MODULES = (
 )
 
 SUBTITLES = {
-    "video": "视频素材 · 免费影像库",
+    "video": "视频素材 · 电影片库",
     "book": "电子书 · 免费书库",
-    "audio": "音乐音频 · 免费音源",
+    "audio": "音乐播放 · 多音源模块",
 }
 
 SEARCH_HINT = "搜索资源名称或来源"
@@ -100,13 +104,19 @@ class HomeView(tk.Frame):
 
         for index, (key, title, _cls) in enumerate(MODULES):
             libs = app.config.libraries.get(key, [])
+            if key == "audio":
+                right_text = f"{len(music.enabled_ids(app.config) or ['netease'])} 个音源"
+            elif key == "video":
+                right_text = f"{len(libs)} 个素材库 + 电影片库"
+            else:
+                right_text = f"{len(libs)} 个资源库"
             card = Card(
                 box, title,
                 lambda k=key: app.show_module(k),
                 accent=accent_of(key),
                 icon=icon_of(key),
                 subtitle=SUBTITLES.get(key, ""),
-                right_text=f"{len(libs)} 个资源库",
+                right_text=right_text,
                 font_size=17,
                 radius=int(16 * s),
                 height=int(138 * s),
@@ -114,7 +124,7 @@ class HomeView(tk.Frame):
             card.pack(fill="x", pady=(0 if index == 0 else int(16 * s), 0))
 
         tk.Frame(box, bg=BG).pack(expand=True)
-        label(box, "资源网址与下载目录可在右上角设置里修改；模块内的英文资源可一键显示中文",
+        label(box, "资源网址、音乐源与下载目录都在右上角设置里；视频有「电影片库」，音频是多音源播放器",
               size=9, fg="#9CA3AF", bg=BG).pack(anchor="w")
 
 
@@ -156,6 +166,14 @@ class ModuleView(tk.Frame):
                 on_settings=self.app.show_settings, scale=s, accent=self.accent)
 
         pad = int(24 * s)
+
+        if self.key == "video":
+            tabs, self.tab_buttons = channel_tabs(
+                self, [("libs", "素材库"), ("movies", "电影片库"), ("link", "链接下载")], "libs",
+                self._on_tab, accent=self.accent, scale=s,
+                note="「素材库」按设置里的网址采集；找电影去「电影片库」，有 B 站链接去「链接下载」")
+            tabs.pack(fill="x", padx=pad, pady=(0, int(8 * s)))
+
         row = tk.Frame(self, bg=BG)
         row.pack(fill="x", padx=pad, pady=(int(2 * s), int(8 * s)))
 
@@ -234,6 +252,12 @@ class ModuleView(tk.Frame):
         self.bind("<Destroy>", self._on_destroy)
 
     # ---------- 采集 ----------
+
+    def _on_tab(self, tid):
+        if tid == "movies":
+            self.app.show_movies()
+        elif tid == "link":
+            self.app.show_link()
 
     def start_crawl(self):
         if self.busy:
@@ -556,7 +580,7 @@ class ModuleView(tk.Frame):
         def done(path, error):
             self.app.root.after(0, lambda: self._download_done(data, path, error))
 
-        download_to(data["url"], folder, done)
+        download_to(data["url"], folder, done, referer=data.get("referer", ""))
 
     def _download_done(self, data, path, error):
         if error is not None:
@@ -687,6 +711,10 @@ class CrawlerApp:
         self._view = None
         if start_view in ("video", "book", "audio"):
             self.show_module(start_view)
+        elif start_view in ("movies", "movie"):
+            self.show_movies()
+        elif start_view in ("link", "links"):
+            self.show_link()
         elif start_view == "settings":
             self.show_settings()
         else:
@@ -734,11 +762,21 @@ class CrawlerApp:
         self._swap(HomeView)
 
     def show_module(self, key):
+        if key == "audio":
+            # 音频模块是 MusicFree 风格的多音源播放器
+            self._swap(MusicView)
+            return
         self._swap(ModuleView, key)
         if self.auto_crawl:
             # --crawl：方便截图与自测，进模块页后自动采一次
             self.root.after(600, lambda: getattr(self._view, "start_crawl", lambda: None)())
             self.auto_crawl = False
+
+    def show_movies(self):
+        self._swap(MovieView)
+
+    def show_link(self):
+        self._swap(LinkView)
 
     def show_settings(self):
         self._swap(SettingsView)

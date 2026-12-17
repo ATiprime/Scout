@@ -45,12 +45,31 @@ def unique_path(path):
     return out
 
 
-def download_to(url, dest_dir, done_cb=None, referer=""):
-    """后台下载一个直链；结束时回调 done_cb(保存路径, 异常)。"""
+_BAD_NAME = re.compile(r'[\\/:*?"<>|\r\n\t]+')
+
+
+def _safe_name(filename, url):
+    """下载保存用的文件名：调用方给了就用它（补齐扩展名），否则沿用网址里的文件名。"""
+    if not filename:
+        return _filename_from_url(url)
+    name = " ".join(_BAD_NAME.sub(" ", filename).split()).strip(" .") or "download"
+    if not os.path.splitext(name)[1]:
+        ext = os.path.splitext(_filename_from_url(url))[1]
+        if ext:
+            name += ext
+    return name
+
+
+def download_to(url, dest_dir, done_cb=None, referer="", filename=""):
+    """后台下载一个直链；结束时回调 done_cb(保存路径, 异常)。
+
+    referer：部分站点（B 站 CDN、网易云等）要求带 Referer 才放行；
+    filename：自定义保存名（不带扩展名时自动按链接补上）。
+    """
     def _run():
         try:
             os.makedirs(dest_dir, exist_ok=True)
-            dest = unique_path(os.path.join(dest_dir, _filename_from_url(url)))
+            dest = unique_path(os.path.join(dest_dir, _safe_name(filename, url)))
             headers = {"User-Agent": UA}
             if referer:
                 headers["Referer"] = referer

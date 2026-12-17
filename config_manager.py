@@ -5,7 +5,16 @@ import os
 from pathlib import Path
 
 APP_NAME = "懒人爬虫助手 1.0 测试版"
-CONFIG_VERSION = "1.4"
+CONFIG_VERSION = "1.5"
+
+# 音频模块的「音乐源（插件）」开关（MusicFree 风格）：哪个不开就在音源条里隐藏
+DEFAULT_MUSIC_SOURCES = {
+    "netease": True,   # 网易云音乐：搜索 + 播放 + 歌词 + 四大榜单
+    "kuwo": True,      # 酷我音乐：搜索 + 播放 + 歌词
+    "audius": True,    # Audius：免费独立音乐
+    "itunes": True,    # iTunes：30 秒官方试听
+    "library": True,   # 素材库：下面的「音频」网址列表
+}
 
 # 采集（Scrapling）默认参数：超时、单次条数、缓存时长、代理、GitHub Token
 DEFAULT_CRAWL = {
@@ -52,11 +61,18 @@ DEFAULT_LIBRARIES = {
     ],
 }
 
+# 视频模块说明（设置页直接显示）
+VIDEO_SPARE_NOTE = (
+    "「素材库」频道用这里的网址（免费影像 / 素材库）；「电影片库」频道是内置的——"
+    "按片名查豆瓣电影资料，并自动去 B 站找免费片源、取播放与下载地址，不需要在这里配置。"
+    "列表顺序就是采集顺序，可随意增删。"
+)
+
 # 音频备用站点说明（设置页直接显示）
 AUDIO_SPARE_NOTE = (
-    "备用站点（点开即用）：samplelib.com/sample-mp3.html 是公开的示例音频页，"
-    "页面里直接是 mp3 直链，采集后点卡片右下角的 ▶ 就能当场试听；"
-    "其余几条多是「音频站」入口，点 ▶ 会用浏览器打开它们的播放页。"
+    "音频模块已升级为 MusicFree 风格的多音源播放器：顶部切换音源，可搜索歌曲、听榜单、看歌词、"
+    "下载，音源放不了会自动换源。这里的网址只给「素材库」这个音源使用（采集页面里的音频直链）；"
+    "各音源的开关在下方「音乐源」里。"
 )
 
 # 书籍网址说明（设置页直接显示）
@@ -140,6 +156,7 @@ class Config:
         self.crawl = dict(DEFAULT_CRAWL)
         self.translate = dict(DEFAULT_TRANSLATE)
         self.translate_enabled = True   # 浏览资源时自动把英文标题译成中文
+        self.music_sources = dict(DEFAULT_MUSIC_SOURCES)   # 音频模块的音乐源开关
         self.load()
 
     def download_dir_for(self, key):
@@ -188,6 +205,11 @@ class Config:
                             self.crawl[name] = int(value)
                 if "translate_enabled" in data:
                     self.translate_enabled = bool(data.get("translate_enabled"))
+                ms = data.get("music_sources")
+                if isinstance(ms, dict):
+                    for name in self.music_sources:
+                        if name in ms:
+                            self.music_sources[name] = bool(ms.get(name))
                 trans = data.get("translate")
                 if isinstance(trans, dict):
                     for name in self.translate:
@@ -214,6 +236,7 @@ class Config:
             "crawl": self.crawl,
             "translate": self.translate,
             "translate_enabled": self.translate_enabled,
+            "music_sources": self.music_sources,
         }
         try:
             self.path.write_text(

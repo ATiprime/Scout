@@ -23,6 +23,7 @@ echo 正在打包（含 Scrapling 采集层 + 离线词典，约 1 分钟）...
 "%PYTHON%" -m PyInstaller --noconfirm --clean --onefile --windowed --name CrawlerAssistant ^
   --version-file version_info.txt ^
   --hidden-import tkinter --hidden-import _tkinter --hidden-import winsound ^
+  --hidden-import PIL._tkinter_finder ^
   --add-data "assets\en_zh.txt;assets" ^
   --collect-all tkinter --collect-all scrapling --collect-all curl_cffi --collect-all lxml ^
   --collect-all cssselect --collect-all w3lib --collect-all tld --collect-all orjson ^

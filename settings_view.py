@@ -8,8 +8,10 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 import translate
-from config_manager import AUDIO_SPARE_NOTE, BOOK_SPARE_NOTE
-from ui_kit import BG, CARD_BG, SUB, RoundButton, LineEntry, accent_of, label, scale_of, topbar
+import music
+from config_manager import AUDIO_SPARE_NOTE, BOOK_SPARE_NOTE, VIDEO_SPARE_NOTE
+from ui_kit import (BG, CARD_BG, SUB, RoundButton, LineEntry, Toggle, accent_of, label,
+                    scale_of, topbar)
 
 GROUPS = (
     ("video", "视频"),
@@ -17,7 +19,7 @@ GROUPS = (
     ("audio", "音频"),
 )
 
-NOTES = {"book": BOOK_SPARE_NOTE, "audio": AUDIO_SPARE_NOTE}
+NOTES = {"video": VIDEO_SPARE_NOTE, "book": BOOK_SPARE_NOTE, "audio": AUDIO_SPARE_NOTE}
 
 
 class UrlGroup(tk.Frame):
@@ -189,6 +191,22 @@ class SettingsView(tk.Frame):
             if key == "book":
                 btn = group.add_action("检索可用书库", lambda g=group: self._scan_books(g))
                 self._scan_button = btn
+
+        # 音乐源（音频模块的 MusicFree 风格音源插件，可单独开关）
+        label(inner, "音乐源（音频模块的模块 / 插件）", size=11, bold=True).pack(
+            anchor="w", pady=(0, int(4 * s)))
+        label(inner, "参照 MusicFree 的插件式音源：每个音源都能搜歌、取播放地址，"
+                     "能用的还带歌词和榜单；播放时当前音源放不了会自动去别的音源换源。",
+              size=8, fg=SUB).pack(anchor="w", pady=(0, int(8 * s)))
+        self.music_toggles = {}
+        for sid, name, desc in music.SOURCE_INFO:
+            row = tk.Frame(inner, bg=BG)
+            row.pack(fill="x", pady=(0, int(5 * s)))
+            tg = Toggle(row, name, bool(self.config.music_sources.get(sid, True)),
+                        accent=accent_of("audio"), bg=BG)
+            tg.pack(side="left")
+            label(row, desc, size=8, fg=SUB, bg=BG).pack(side="left", padx=(int(12 * s), 0))
+            self.music_toggles[sid] = tg
 
         # 下载目录：三个模块分开存
         label(inner, "下载目录（视频 / 书籍 / 音频 各自一份）", size=11, bold=True).pack(
@@ -385,6 +403,8 @@ class SettingsView(tk.Frame):
             "proxy": self.proxy_var.get().strip(),
             "token": self.token_var.get().strip(),
         }
+        self.config.music_sources = {sid: bool(tg.value)
+                                     for sid, tg in self.music_toggles.items()}
         self.config.save()
         self.app.show_home()
 
